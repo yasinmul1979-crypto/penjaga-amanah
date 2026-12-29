@@ -31,6 +31,10 @@ input,select,textarea{width:100%;padding:12px;border:2px solid #0d737744;border-
 audio{width:100%;margin-top:10px}
 .stage{position:relative;margin-bottom:12px}canvas{display:block;width:100%;height:390px;border-radius:18px;touch-action:none}
 .pad{display:flex;gap:6px;margin-top:6px}.pad button{margin:0;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas.scene{height:450px}#ucap{position:absolute;top:8px;left:8px;right:8px;max-height:290px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:10px}
+.bubble{position:relative;background:#fff;border-radius:16px;padding:8px 12px;font-size:.92rem;max-width:88%;box-shadow:0 2px 8px #0003}
+.bubble b{display:block;font-size:.72rem;color:#0d7377}.bubble.guru{align-self:flex-end;order:1}.bubble.murid{align-self:flex-start;order:2;background:#fdf3d0}
+.arab{font-family:"AmiriLokal",serif;direction:rtl;text-align:center;font-size:1.35rem;line-height:2.1}
 </style>
 </head>
 <body>
@@ -117,7 +121,7 @@ function map(){
  view(`<div class="stage"><canvas id="cv"></canvas><div class="pad"><button data-k="l">◀</button><button data-k="u">▲</button><button data-k="d">▼</button><button data-k="r">▶</button></div></div>
  <div class="card"><h2>${esc(S.tim)}</h2><p id="dlg">${all?'🎉 Alhamdulillah! Sekolah kita pulih. Misi 1 selesai.':'Ketuk tanah untuk berjalan. Temui tokoh di bawah tanda ⭐.'}</p><div id="aksi"></div></div>`);
  const c=cv.getContext('2d'),dpr=window.devicePixelRatio||1,vw=cv.clientWidth,vh=cv.clientHeight,k=vh/H;
- cv.width=vw*dpr;cv.height=vh*dpr;let cam=0,dekat=-1,prev=0;
+ cv.width=vw*dpr;cv.height=vh*dpr;let cam=0,dekat=-1,prev=0;aksi=document.getElementById('aksi');
  cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();goal=[(e.clientX-r.left)/k+cam,Math.max(300,Math.min(585,(e.clientY-r.top)/k))]};
  app.querySelectorAll('.pad button').forEach(b=>{const x=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();goal=null;keys[x]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[x]=0});
  const tombol=(l,f,cl)=>{const b=document.createElement('button');b.textContent=l;if(cl)b.className=cl;b.onclick=f;aksi.appendChild(b)};
@@ -141,71 +145,114 @@ function map(){
 }
 function selesai(i){if(!S.done.includes(i))S.done.push(i);save();map()}
 
-const KLAS=[['Surah Al-Anbiya ayat 30',0],['Matahari terbit dan terbenam',1],['Siklus air',1],['Surah Ar-Rum ayat 41',0],['Biji tumbuh menjadi pohon',1],["Surah Al-A'raf ayat 54",0]];
-function ayat(){
- let n=0,benar=0;
- (function soal(){
-  if(n===KLAS.length){S.benar=benar;S.bumi=Math.max(S.bumi,10+benar*5);
-   view(`<div class="card"><h2>${benar} dari ${KLAS.length} tepat</h2><p>Qauliyah dibaca, kauniyah diamati. Keduanya dari Allah.</p></div>`);btn('Kembali ke peta',()=>selesai(0));return}
-  const [t,a]=KLAS[n];
-  view(`<div class="card"><h2>Qauliyah atau Kauniyah? (${n+1}/6)</h2><p style="font-size:1.15rem"><b>${t}</b></p><p id="fb"></p></div>`);
-  ['📖 Qauliyah (firman Allah)','🌍 Kauniyah (ciptaan Allah)'].forEach((l,i)=>btn(l,()=>{
-   app.querySelectorAll('button').forEach(b=>b.disabled=true);const ok=i===a;if(ok)benar++;
-   fb.textContent=ok?'✅ Tepat.':'💡 Belum tepat. Ini ayat '+(a?'kauniyah, karena diamati di alam.':'qauliyah, karena firman yang dibaca.');
-   btn('Lanjut',()=>{n++;soal()})},'alt'));
- })();
+let ucap,aksi;
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function tombol(l,f,cl){const b=el('button',l,cl);b.onclick=f;aksi.appendChild(b);return b}
+function adegan(i){
+ cancelAnimationFrame(raf);goal=null;keys={};
+ const s=SPOTS[i];
+ view(`<div class="stage"><canvas id="cv" class="scene"></canvas><div id="ucap"></div></div><div class="card"><div id="aksi"></div><button class="alt" id="keluar">⬅ Kembali ke peta</button></div>`);
+ ucap=document.getElementById('ucap');aksi=document.getElementById('aksi');
+ document.getElementById('keluar').onclick=()=>{if(rec&&rec.state==='recording')rec.stop();map()};
+ const c=cv.getContext('2d'),dpr=window.devicePixelRatio||1,vw=cv.clientWidth,vh=cv.clientHeight,k=vh/H;
+ cv.width=vw*dpr;cv.height=vh*dpr;const cam=Math.max(0,Math.min(W-vw/k,s.x-vw/k/2));
+ const loop=t=>{if(!cv.isConnected)return;
+  c.setTransform(dpr*k,0,0,dpr*k,-cam*dpr*k,0);dunia(c,t);
+  const orangBesar=(x,g,w,nama)=>{c.setTransform(dpr*1.6,0,0,dpr*1.6,x*dpr,(vh-42)*dpr);orang(c,0,0,g,w,t);label(c,nama,0,18)};
+  orangBesar(vw*.22,S.jk,'#f4f4f4',S.tim);orangBesar(vw*.78,s.g,s.c,s.npc);
+  raf=requestAnimationFrame(loop)};
+ raf=requestAnimationFrame(loop);
 }
+// gelembung: satu untuk guru, satu untuk siswa
+function bicara(siapa,nama,teks,arab){
+ let b=ucap.querySelector('.'+siapa);
+ if(!b){b=el('div','','bubble '+siapa);ucap.appendChild(b)}
+ b.textContent='';b.appendChild(el('b',nama));b.appendChild(el('div',teks));
+ if(arab)b.appendChild(el('div',arab,'arab'));
+}
+const guru=(i,t,a)=>bicara('guru',SPOTS[i].npc,t,a);
+const murid=(t)=>bicara('murid',S.tim,t);
+const bersih=()=>{ucap.textContent='';aksi.textContent=''};
+const pilih=opsi=>new Promise(ok=>{aksi.textContent='';opsi.forEach((o,n)=>tombol('💬 '+o,()=>{aksi.textContent='';murid(o);ok(n)},'alt'))});
+const lanjut=(l='Lanjut ▶')=>new Promise(ok=>{aksi.textContent='';tombol(l,()=>{aksi.textContent='';ok()})});
 
-function sikap(){
- view(`<div class="card"><h2>Keran di Pojok Masjid</h2><p>Selesai wudu, kalian melihat keran masih mengalir. Tidak ada guru yang melihat. Apa sikap tim?</p><p id="fb"></p></div>`);
- let pernahSalah=false;
- [['Biarkan, itu tugas petugas kebersihan',0],['Tutup keran, lalu laporkan bila rusak',1],['Foto pelakunya dan sebarkan di grup',0]].forEach(([l,ok])=>btn(l,e=>{
-  if(ok){app.querySelectorAll('button').forEach(b=>b.disabled=true);S.bumi+=25;S.hati+=pernahSalah?20:30;S.log.push(pernahSalah?'Keran: diperbaiki setelah salah pilih':'Keran: tepat sejak awal');save();meters();
-   fb.textContent="✅ Allah tidak menyukai orang yang berlebih-lebihan (QS Al-A'raf: 31).";btn('Kembali ke peta',()=>selesai(1))}
-  else{pernahSalah=true;e.target.disabled=true;fb.textContent='🤲 Coba renungkan lagi: apakah ini menjaga amanah dan kehormatan teman? Ucapkan istighfar, lalu perbaiki pilihan.'}
- },'alt'));
+const KLAS=[['Surah Al-Anbiya ayat 30',0],['Matahari terbit dan terbenam',1],['Siklus air',1],['Surah Ar-Rum ayat 41',0],['Biji tumbuh menjadi pohon',1],["Surah Al-A'raf ayat 54",0]];
+async function ayat(){
+ adegan(0);
+ guru(0,'Wa’alaikumussalam dulu, ya! Ibu punya enam teka-teki. Jawab: ayat qauliyah atau kauniyah?');
+ await pilih(["Wa'alaikumussalam, Bu. Kami siap!"]);
+ let benar=0;
+ for(let n=0;n<KLAS.length;n++){
+  const [t,a]=KLAS[n];bersih();guru(0,`(${n+1}/6) ${t}, termasuk ayat apa?`);
+  const j=await pilih(['Itu ayat qauliyah, Bu.','Itu ayat kauniyah, Bu.']);
+  if(j===a){benar++;guru(0,'✅ Masya Allah, tepat! '+(a?'Ciptaan yang diamati.':'Firman yang dibaca.'))}
+  else guru(0,'💡 Belum tepat, Nak. Ini ayat '+(a?'kauniyah, karena diamati di alam.':'qauliyah, karena firman yang dibaca.'));
+  await lanjut();
+ }
+ S.benar=benar;S.bumi=Math.max(S.bumi,10+benar*5);meters();bersih();
+ guru(0,`Kalian menjawab ${benar} dari 6 dengan tepat. Keduanya dari Allah, saling menguatkan. Sekarang temui Pak Udin.`);
+ murid('Jazakillahu khairan, Bu!');await lanjut('Kembali ke peta');selesai(0);
+}
+async function sikap(){
+ adegan(1);
+ guru(1,'Selesai wudu tadi, keran itu masih mengalir. Tidak ada guru yang melihat. Apa sikap kalian?');
+ const opsi=['Biarkan saja, Pak. Itu tugas petugas.','Kami tutup kerannya, lalu lapor kalau rusak.','Kami foto pelakunya lalu sebarkan di grup.'];
+ let salah=false,j=await pilih(opsi);
+ while(j!==1){salah=true;
+  guru(1,j===0?'Hmm… kalau semua berpikir begitu, siapa yang menjaga amanah air ini? Istighfar, lalu pikirkan lagi, ya.':'Jangan mempermalukan teman, Nak. Nasihati dengan santun. Coba pikirkan lagi.');
+  j=await pilih(opsi)}
+ S.bumi+=25;S.hati+=salah?20:30;S.log.push(salah?'Keran: diperbaiki setelah salah pilih':'Keran: tepat sejak awal');save();meters();
+ guru(1,"Alhamdulillah. Ingat, Allah tidak menyukai orang yang berlebih-lebihan (QS Al-A'raf: 31).");
+ await lanjut('Kembali ke peta');selesai(1);
 }
 
 let stream=null,rec=null;
 const lepasMik=()=>{if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}};
 function gerbang(){
- view(`<div class="card"><h2>🚪 Gerbang Ayat</h2><p>Lanjutkan QS Ali 'Imran: 190 dengan suaramu. Anggota tim bergiliran.</p><div class="ayat">${A1} ...</div>
- <button class="alt" id="hint">Tampilkan bantuan</button><div id="full"></div>
+ adegan(2);
+ guru(2,"Lanjutkan QS Ali 'Imran: 190. Bergiliran, ya.",A1+' ...');
+ aksi.innerHTML=`<button class="alt" id="hint">Minta bantuan Pak Hasan</button>
  <select id="peran"><option>Ketua</option><option>Pengamat</option><option>Pencatat</option><option>Petugas K3</option></select>
- <button id="rbtn">🎙️ Mulai rekam</button><p id="st" class="note">Izinkan mikrofon bila diminta.</p><div id="out"></div><p id="list"></p></div>`);
- hint.onclick=()=>full.innerHTML=`<div class="ayat">${A1} ${A2}</div>`;
+ <button id="rbtn">🎙️ Mulai rekam</button><p id="st" class="note">Izinkan mikrofon bila diminta.</p><div id="out"></div><p id="list"></p>`;
+ const $=id=>document.getElementById(id),hint=$('hint'),peran=$('peran'),rbtn=$('rbtn'),st=$('st'),out=$('out'),list=$('list');
+ hint.onclick=()=>guru(2,'Simak baik-baik, lalu ulangi.',A1+' '+A2);
  const daftar=()=>list.textContent=S.setor.length?'Sudah setor: '+S.setor.join(', '):'';
  daftar();
  let buka;
- const catat=(p)=>{if(!S.setor.includes(p))S.setor.push(p);save();daftar();buka.disabled=false};
+ const catat=p=>{if(!S.setor.includes(p))S.setor.push(p);save();daftar();buka.disabled=false;guru(2,'Barakallahu fik. Bacaanmu akan Bapak simak. Siapa giliran berikutnya?')};
  rbtn.onclick=async()=>{
   if(rec&&rec.state==='recording'){rec.stop();return}
   try{
    stream=await navigator.mediaDevices.getUserMedia({audio:true});
    const chunks=[],siapa=peran.value;rec=new MediaRecorder(stream);
    rec.ondataavailable=e=>chunks.push(e.data);
-   rec.onstop=()=>{lepasMik();if(!document.getElementById('out'))return;
+   rec.onstop=()=>{lepasMik();if(!out.isConnected)return;
     const type=rec.mimeType||'audio/webm',ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
     const nama=(S.tim+'-'+siapa).replace(/[^\w-]+/g,'_')+'.'+ext,file=new File(chunks,nama,{type}),url=URL.createObjectURL(file);
     rbtn.textContent='🎙️ Rekam ulang';peran.disabled=false;st.textContent='Dengarkan dulu. Kalau sudah pas, kirim ke guru.';
+    murid('Sudah kami baca, Pak.');
     out.innerHTML=`<audio controls src="${url}"></audio><button id="kirim">📤 Kirim / simpan rekaman</button>`;
-    kirim.onclick=async()=>{
+    document.getElementById('kirim').onclick=async()=>{
      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nama});catat(siapa);return}catch(e){if(e.name==='AbortError')return}}
      const a=document.createElement('a');a.href=url;a.download=nama;a.click();catat(siapa);st.textContent='Rekaman diunduh. Serahkan file '+nama+' ke guru.'};
    };
-   rec.start();rbtn.textContent='⏹ Selesai merekam';peran.disabled=true;out.innerHTML='';st.textContent='🔴 Sedang merekam...';
+   rec.start();rbtn.textContent='⏹ Selesai merekam';peran.disabled=true;out.innerHTML='';st.textContent='🔴 Sedang merekam...';murid("A'udzu billahi minasy-syaithanir-rajim…");
   }catch(e){st.textContent='Mikrofon tidak bisa dipakai. Buka di Chrome dan izinkan mikrofon, atau setor langsung kepada guru.'}
  };
- btn('🙋 Setor langsung kepada guru',()=>{if(confirm('Guru sudah menyimak bacaan ini?'))catat(peran.value+' (langsung)')},'alt');
- buka=btn('Buka gerbang',()=>{if(rec&&rec.state==='recording')rec.stop();S.bumi+=15;S.hati+=20;selesai(2)});
+ tombol('🙋 Setor langsung kepada guru',()=>{if(confirm('Guru sudah menyimak bacaan ini?'))catat(peran.value+' (langsung)')},'alt');
+ buka=tombol('🚪 Buka gerbang',()=>{if(rec&&rec.state==='recording')rec.stop();S.bumi+=15;S.hati+=20;selesai(2)});
  buka.disabled=!S.setor.length;
- btn('Kembali ke peta',()=>{if(rec&&rec.state==='recording')rec.stop();map()},'alt');
 }
-
-function muhasabah(){
- view(`<div class="card"><h2>🕌 Muhasabah</h2><p>Ciptaan Allah apa yang paling kamu syukuri hari ini?</p><textarea id="ref" rows="3" maxlength="200"></textarea>
- <p>Pilih satu amalan tim:</p><select id="am"><option>Menutup keran</option><option>Memilah sampah</option><option>Mematikan lampu kelas kosong</option><option>Menyiram tanaman</option></select></div>`);
- btn('Kami berjanji, insyaAllah',()=>{if(!ref.value.trim()){ref.focus();return}S.refleksi=ref.value.trim();S.amalan=am.value;S.bumi+=10;S.hati+=15;selesai(3)});
+async function muhasabah(){
+ adegan(3);
+ guru(3,'Duduklah sebentar. Ciptaan Allah apa yang paling kamu syukuri hari ini?');
+ const syukur=['Air yang menghidupkan','Pohon yang meneduhkan','Udara yang kami hirup','Langit dan matahari'];
+ S.refleksi=syukur[await pilih(syukur)];
+ guru(3,'Masya Allah. Syukur dibuktikan dengan amal. Apa janji tim kalian?');
+ const amal=['Menutup keran','Memilah sampah','Mematikan lampu kelas kosong','Menyiram tanaman'];
+ S.amalan=amal[await pilih(amal)];
+ guru(3,'Semoga Allah mudahkan. Kalian penjaga amanah bumi!');murid('Aamiin. InsyaAllah, Bu!');
+ await lanjut('🎉 Selesaikan misi');S.bumi+=10;S.hati+=15;selesai(3);
 }
 
 function laporan(){
